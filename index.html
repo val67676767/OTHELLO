@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reversi</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-dark: #1a3a2a;
+    --green-board: #1f6b3a;
+    --green-mid: #26834a;
+    --green-light: #2e9e58;
+    --green-line: #16502e;
+    --cream: #f5edd8;
+    --cream-dark: #e8d9be;
+    --black-disc: #111111;
+    --white-disc: #f0ece0;
+    --gold: #c9a84c;
+    --gold-light: #e2c26a;
+    --bg: #0d1f14;
+    --shadow: rgba(0,0,0,0.6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Crimson Text', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 10px 40px;
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(30,80,50,0.4) 0%, transparent 60%),
+      repeating-linear-gradient(
+        45deg,
+        transparent,
+        transparent 40px,
+        rgba(255,255,255,0.01) 40px,
+        rgba(255,255,255,0.01) 41px
+      );
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 3.2rem;
+    font-weight: 900;
+    color: var(--cream);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    line-height: 1;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  header .subtitle {
+    font-style: italic;
+    color: var(--gold);
+    font-size: 1rem;
+    letter-spacing: 2px;
+    margin-top: 2px;
+  }
+
+  /* ─── LAYOUT ─── */
+  .game-layout {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* ─── SIDE PANEL ─── */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 180px;
+  }
+
+  .score-card {
+    background: linear-gradient(160deg, #1c3326, #142a1d);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 10px;
+    padding: 14px 18px;
+    text-align: center;
+    transition: all 0.3s ease;
+    position: relative;
+  }
+  .score-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .score-card.active-turn {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(201,168,76,0.2), inset 0 0 20px rgba(201,168,76,0.06);
+  }
+  .score-card.active-turn::after {
+    content: 'YOUR TURN';
+    display: block;
+    margin-top: 8px;
+    font-size: 0.55rem;
+    font-family: 'Crimson Text', serif;
+    letter-spacing: 2px;
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .disc-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    margin: 0 auto 8px;
+    position: relative;
+  }
+  .disc-icon.black {
+    background: radial-gradient(circle at 35% 30%, #555, #111 70%);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+  .disc-icon.white {
+    background: radial-gradient(circle at 35% 30%, #fff, #d8d4c8 70%);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.8);
+  }
+
+  .score-label {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(245,237,216,0.55);
+    margin-bottom: 2px;
+  }
+  .score-number {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.6rem;
+    font-weight: 700;
+    color: var(--cream);
+    line-height: 1;
+    transition: transform 0.2s ease;
+  }
+  .score-number.bump { animation: scoreBump 0.3s ease; }
+  @keyframes scoreBump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  .btn {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    padding: 10px 14px;
+  }
+  .btn-new {
+    background: linear-gradient(135deg, var(--gold), #a07830);
+    color: #1a0f05;
+    border: none;
+    width: 100%;
+  }
+  .btn-new:hover { background: linear-gradient(135deg, var(--gold-light), var(--gold)); transform: translateY(-1px); }
+  .btn-new:active { transform: scale(0.97); }
+
+  .btn-rules {
+    background: transparent;
+    color: var(--cream);
+    border: 1px solid rgba(245,237,216,0.25);
+    width: 100%;
+  }
+  .btn-rules:hover { border-color: var(--gold); color: var(--gold); }
+
+  .status-box {
+    background: linear-gradient(160deg, #1c3326, #142a1d);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--cream);
+    letter-spacing: 0.5px;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.4;
+  }
+
+  /* ─── BOARD ─── */
+  .board-wrap {
+    position: relative;
+  }
+  .board-frame {
+    background: linear-gradient(145deg, #5a3a18, #3a2008);
+    border-radius: 6px;
+    padding: 14px;
+    box-shadow:
+      0 0 0 2px #7a5025,
+      0 0 0 4px #3a2008,
+      0 10px 40px rgba(0,0,0,0.8),
+      inset 0 1px 0 rgba(255,255,255,0.1);
+    position: relative;
+  }
+  /* corner decorations */
+  .board-frame::before, .board-frame::after {
+    content: '✦';
+    position: absolute;
+    color: var(--gold);
+    font-size: 0.8rem;
+    opacity: 0.6;
+  }
+  .board-frame::before { top: 4px; left: 8px; }
+  .board-frame::after { bottom: 4px; right: 8px; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 64px);
+    grid-template-rows: repeat(8, 64px);
+    border: 2px solid var(--green-line);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .cell {
+    width: 64px;
+    height: 64px;
+    background: var(--green-board);
+    border: 1px solid var(--green-line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+    position: relative;
+    transition: background 0.15s ease;
+  }
+  .cell.playable {
+    cursor: pointer;
+  }
+  .cell.playable:hover {
+    background: var(--green-mid);
+  }
+
+  /* Dot markers at power points */
+  .cell.dot::before {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    background: var(--green-line);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Hint dots for valid moves */
+  .cell.hint::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    pointer-events: none;
+    animation: hintPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes hintPulse {
+    0%, 100% { opacity: 0.5; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+
+  /* ─── DISC ─── */
+  .disc {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    position: absolute;
+    transform-style: preserve-3d;
+    transition: none;
+  }
+  .disc.placing {
+    animation: discDrop 0.25s cubic-bezier(0.2, 0.8, 0.4, 1) forwards;
+  }
+  @keyframes discDrop {
+    from { transform: scale(0) translateY(-20px); opacity: 0; }
+    to   { transform: scale(1) translateY(0);     opacity: 1; }
+  }
+
+  .disc.flipping {
+    animation: discFlip 0.38s ease-in-out forwards;
+  }
+  @keyframes discFlip {
+    0%   { transform: scaleX(1); }
+    45%  { transform: scaleX(0.05); }
+    55%  { transform: scaleX(0.05); }
+    100% { transform: scaleX(1); }
+  }
+
+  .disc-face {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    position: absolute;
+    inset: 0;
+  }
+  .disc-face.black {
+    background: radial-gradient(circle at 35% 30%, #666, #111 65%);
+    box-shadow:
+      0 4px 10px rgba(0,0,0,0.7),
+      inset 0 1px 0 rgba(255,255,255,0.12),
+      inset 0 -2px 4px rgba(0,0,0,0.4);
+  }
+  .disc-face.white {
+    background: radial-gradient(circle at 35% 30%, #fff 10%, #ddd 50%, #c8c4b8 100%);
+    box-shadow:
+      0 4px 10px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.9),
+      inset 0 -2px 4px rgba(0,0,0,0.15);
+  }
+
+  /* ─── RULES MODAL ─── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-backdrop.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .modal {
+    background: linear-gradient(160deg, #1e3828, #152010);
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 14px;
+    padding: 32px 36px;
+    max-width: 480px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    transform: scale(0.92);
+    transition: transform 0.3s cubic-bezier(0.34,1.4,0.64,1);
+    position: relative;
+  }
+  .modal-backdrop.open .modal { transform: scale(1); }
+
+  .modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    color: var(--cream);
+    margin-bottom: 4px;
+    letter-spacing: 2px;
+  }
+  .modal .gold-line {
+    width: 60px;
+    height: 2px;
+    background: var(--gold);
+    margin-bottom: 18px;
+    border-radius: 2px;
+  }
+  .modal p, .modal li {
+    font-size: 0.98rem;
+    color: rgba(245,237,216,0.85);
+    line-height: 1.7;
+    margin-bottom: 8px;
+  }
+  .modal ul { padding-left: 16px; margin-bottom: 12px; }
+  .modal li { margin-bottom: 4px; }
+  .modal strong { color: var(--gold-light); }
+  .modal-close {
+    position: absolute;
+    top: 14px; right: 18px;
+    background: none;
+    border: none;
+    color: rgba(245,237,216,0.5);
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition: color 0.2s;
+    line-height: 1;
+  }
+  .modal-close:hover { color: var(--cream); }
+
+  /* ─── WINNER BANNER ─── */
+  .winner-banner {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+  }
+  .winner-banner.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .winner-box {
+    background: linear-gradient(160deg, #1e3828, #0d1f14);
+    border: 1px solid var(--gold);
+    border-radius: 16px;
+    padding: 44px 56px;
+    text-align: center;
+    box-shadow: 0 0 80px rgba(201,168,76,0.15), 0 20px 60px rgba(0,0,0,0.8);
+    animation: winnerPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+  @keyframes winnerPop {
+    from { transform: scale(0.6); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .winner-box .crown { font-size: 3rem; margin-bottom: 8px; display: block; }
+  .winner-box h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    color: var(--cream);
+    margin-bottom: 8px;
+  }
+  .winner-box .final-score {
+    font-size: 1rem;
+    color: rgba(245,237,216,0.7);
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+  }
+  .winner-box .btn-new {
+    font-size: 1rem;
+    padding: 12px 36px;
+    border-radius: 8px;
+  }
+
+  /* ─── FLIP SEQUENCE OVERLAY ─── */
+  .flip-color-black { background: radial-gradient(circle at 35% 30%, #666, #111 65%) !important; }
+  .flip-color-white { background: radial-gradient(circle at 35% 30%, #fff 10%, #ddd 50%, #c8c4b8 100%) !important; }
+
+  @media (max-width: 720px) {
+    .board { grid-template-columns: repeat(8, 44px); grid-template-rows: repeat(8, 44px); }
+    .cell { width: 44px; height: 44px; }
+    .disc { width: 36px; height: 36px; }
+    header h1 { font-size: 2rem; }
+    .side-panel { width: 140px; }
+  }
+  @media (max-width: 480px) {
+    .game-layout { gap: 14px; }
+    .board { grid-template-columns: repeat(8, 40px); grid-template-rows: repeat(8, 40px); }
+    .cell { width: 40px; height: 40px; }
+    .disc { width: 32px; height: 32px; }
+    .side-panel { width: 100%; flex-direction: row; flex-wrap: wrap; }
+    .score-card { flex: 1; min-width: 100px; }
+    .status-box, .btn-new, .btn-rules { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Reversi</h1>
+  <div class="subtitle">Classic Strategy · Two Players</div>
+</header>
+
+<div class="game-layout">
+  <!-- LEFT PANEL -->
+  <div class="side-panel">
+    <div class="score-card" id="black-card">
+      <div class="disc-icon black"></div>
+      <div class="score-label">Black</div>
+      <div class="score-number" id="black-count">2</div>
+    </div>
+    <div class="score-card" id="white-card">
+      <div class="disc-icon white"></div>
+      <div class="score-label">White</div>
+      <div class="score-number" id="white-count">2</div>
+    </div>
+    <div class="status-box" id="status-box">Black's turn</div>
+    <button class="btn btn-new" id="new-game-btn">New Game</button>
+    <button class="btn btn-rules" id="rules-btn">Rules</button>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board-wrap">
+    <div class="board-frame">
+      <div class="board" id="board"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RULES MODAL -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <button class="modal-close" id="modal-close">✕</button>
+    <h2>How to Play</h2>
+    <div class="gold-line"></div>
+    <p><strong>Objective:</strong> Have the most discs of your colour on the board when the game ends.</p>
+    <ul>
+      <li>The board starts with <strong>4 discs</strong> in the centre — 2 black, 2 white in diagonal pairs.</li>
+      <li>Black always moves first.</li>
+      <li>On your turn, <strong>place a disc</strong> on any empty square that <strong>flanks</strong> one or more of your opponent's discs in a straight line (horizontal, vertical, or diagonal).</li>
+      <li>All opponent discs between your new disc and another of yours are <strong>flipped</strong> to your colour.</li>
+      <li>If you have no valid move, your turn is <strong>passed</strong> automatically.</li>
+      <li>The game ends when neither player can move or the board is full.</li>
+      <li>The player with the <strong>most discs wins</strong>.</li>
+    </ul>
+    <p><strong>Hint:</strong> Glowing dots show where you can legally place a disc.</p>
+  </div>
+</div>
+
+<!-- WINNER BANNER -->
+<div class="winner-banner" id="winner-banner">
+  <div class="winner-box">
+    <span class="crown" id="winner-crown">♛</span>
+    <h2 id="winner-text"></h2>
+    <div class="final-score" id="winner-score"></div>
+    <button class="btn btn-new" id="winner-new-btn">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ─── GAME STATE ───
+const EMPTY = 0, BLACK = 1, WHITE = 2;
+const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+
+let board, current, locked;
+
+function newBoard() {
+  const b = Array.from({length:8}, () => Array(8).fill(EMPTY));
+  b[3][3] = WHITE; b[3][4] = BLACK;
+  b[4][3] = BLACK; b[4][4] = WHITE;
+  return b;
+}
+
+function inBounds(r,c) { return r>=0&&r<8&&c>=0&&c<8; }
+
+function getFlips(b, r, c, player) {
+  if (b[r][c] !== EMPTY) return [];
+  const opp = player===BLACK ? WHITE : BLACK;
+  const flips = [];
+  for (const [dr,dc] of DIRS) {
+    let nr=r+dr, nc=c+dc, line=[];
+    while (inBounds(nr,nc) && b[nr][nc]===opp) {
+      line.push([nr,nc]);
+      nr+=dr; nc+=dc;
+    }
+    if (line.length && inBounds(nr,nc) && b[nr][nc]===player) {
+      flips.push(...line);
+    }
+  }
+  return flips;
+}
+
+function validMoves(b, player) {
+  const moves = [];
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+    if (getFlips(b,r,c,player).length > 0) moves.push([r,c]);
+  }
+  return moves;
+}
+
+function countDiscs(b) {
+  let bl=0, wh=0;
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+    if (b[r][c]===BLACK) bl++;
+    else if (b[r][c]===WHITE) wh++;
+  }
+  return {black:bl, white:wh};
+}
+
+// ─── DOM ───
+const boardEl = document.getElementById('board');
+const blackCountEl = document.getElementById('black-count');
+const whiteCountEl = document.getElementById('white-count');
+const statusEl = document.getElementById('status-box');
+const blackCard = document.getElementById('black-card');
+const whiteCard = document.getElementById('white-card');
+
+// Board dot positions (classic Reversi star points)
+const DOT_CELLS = new Set(['2-2','2-5','5-2','5-5']);
+
+function buildBoard() {
+  boardEl.innerHTML = '';
+  for (let r=0;r<8;r++) {
+    for (let c=0;c<8;c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (DOT_CELLS.has(`${r}-${c}`) ? ' dot' : '');
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.addEventListener('click', onCellClick);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function getCell(r,c) {
+  return boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+}
+
+function renderDisc(cell, player, animate) {
+  // Remove existing disc
+  const old = cell.querySelector('.disc');
+  if (old) old.remove();
+  if (!player) return;
+
+  const disc = document.createElement('div');
+  disc.className = 'disc' + (animate === 'place' ? ' placing' : '');
+  const face = document.createElement('div');
+  face.className = 'disc-face ' + (player===BLACK ? 'black' : 'white');
+  disc.appendChild(face);
+  cell.appendChild(disc);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function animateFlips(flips, newPlayer) {
+  // Stagger flips slightly for visual effect
+  const delay = Math.min(60, 300 / Math.max(flips.length, 1));
+  for (let i=0;i<flips.length;i++) {
+    const [r,c] = flips[i];
+    const cell = getCell(r,c);
+    const disc = cell.querySelector('.disc');
+    if (!disc) continue;
+    const face = disc.querySelector('.disc-face');
+    await sleep(i * delay);
+    disc.classList.add('flipping');
+    // midpoint colour swap
+    setTimeout(() => {
+      face.className = 'disc-face ' + (newPlayer===BLACK ? 'black' : 'white');
+    }, 190);
+    disc.addEventListener('animationend', () => disc.classList.remove('flipping'), {once:true});
+  }
+  await sleep(flips.length * delay + 400);
+}
+
+function renderHints(moves) {
+  // Clear old hints
+  boardEl.querySelectorAll('.hint').forEach(c => c.classList.remove('hint'));
+  for (const [r,c] of moves) {
+    getCell(r,c).classList.add('hint');
+  }
+}
+
+function updateScoreUI(bump) {
+  const {black, white} = countDiscs(board);
+  blackCountEl.textContent = black;
+  whiteCountEl.textContent = white;
+  if (bump) {
+    const el = bump===BLACK ? blackCountEl : whiteCountEl;
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+  // Active turn highlight
+  blackCard.classList.toggle('active-turn', current===BLACK);
+  whiteCard.classList.toggle('active-turn', current===WHITE);
+}
+
+function setStatus(msg) {
+  statusEl.textContent = msg;
+}
+
+// ─── FULL RENDER ───
+function renderAll(hints) {
+  for (let r=0;r<8;r++) {
+    for (let c=0;c<8;c++) {
+      const cell = getCell(r,c);
+      cell.classList.remove('hint','playable');
+      renderDisc(cell, board[r][c], false);
+    }
+  }
+  if (hints) {
+    renderHints(hints);
+    for (const [r,c] of hints) getCell(r,c).classList.add('playable');
+  }
+  updateScoreUI(null);
+}
+
+// ─── GAME FLOW ───
+function startGame() {
+  board = newBoard();
+  current = BLACK;
+  locked = false;
+  document.getElementById('winner-banner').classList.remove('show');
+  renderAll(validMoves(board, current));
+  setStatus("Black's turn");
+  updateScoreUI(null);
+}
+
+async function onCellClick(e) {
+  if (locked) return;
+  const r = +e.currentTarget.dataset.r;
+  const c = +e.currentTarget.dataset.c;
+  const flips = getFlips(board, r, c, current);
+  if (!flips.length) return;
+
+  locked = true;
+
+  // Place disc
+  board[r][c] = current;
+  renderDisc(getCell(r,c), current, 'place');
+
+  // Flip opponent discs
+  await animateFlips(flips, current);
+  for (const [fr,fc] of flips) board[fr][fc] = current;
+
+  updateScoreUI(current);
+
+  // Next turn
+  await nextTurn();
+  locked = false;
+}
+
+async function nextTurn() {
+  const opp = current===BLACK ? WHITE : BLACK;
+  const oppMoves = validMoves(board, opp);
+  const myMoves  = validMoves(board, current);
+
+  if (oppMoves.length) {
+    current = opp;
+    renderHints(oppMoves);
+    boardEl.querySelectorAll('.playable').forEach(c => c.classList.remove('playable'));
+    for (const [r,c] of oppMoves) getCell(r,c).classList.add('playable');
+    setStatus((current===BLACK ? "Black" : "White") + "'s turn");
+    updateScoreUI(null);
+  } else if (myMoves.length) {
+    // pass
+    renderHints(myMoves);
+    boardEl.querySelectorAll('.playable').forEach(c => c.classList.remove('playable'));
+    for (const [r,c] of myMoves) getCell(r,c).classList.add('playable');
+    setStatus((opp===BLACK?"White":"Black") + " has no moves — skip!");
+    updateScoreUI(null);
+  } else {
+    // Game over
+    endGame();
+  }
+}
+
+function endGame() {
+  boardEl.querySelectorAll('.hint,.playable').forEach(c => {
+    c.classList.remove('hint','playable');
+  });
+  setStatus('Game over!');
+  updateScoreUI(null);
+
+  const {black, white} = countDiscs(board);
+  const banner = document.getElementById('winner-banner');
+  const winnerText = document.getElementById('winner-text');
+  const winnerScore = document.getElementById('winner-score');
+  const crown = document.getElementById('winner-crown');
+
+  if (black > white) {
+    winnerText.textContent = 'Black Wins!';
+    crown.textContent = '⬤';
+    crown.style.color = '#333';
+  } else if (white > black) {
+    winnerText.textContent = 'White Wins!';
+    crown.textContent = '⬤';
+    crown.style.color = '#eee';
+  } else {
+    winnerText.textContent = "It's a Draw!";
+    crown.textContent = '⬜';
+  }
+  winnerScore.textContent = `Black ${black}  ·  White ${white}`;
+  banner.classList.add('show');
+}
+
+// ─── CONTROLS ───
+document.getElementById('new-game-btn').addEventListener('click', startGame);
+document.getElementById('winner-new-btn').addEventListener('click', startGame);
+
+const modal = document.getElementById('modal');
+document.getElementById('rules-btn').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('modal-close').addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', e => { if (e.target===modal) modal.classList.remove('open'); });
+
+// ─── INIT ───
+buildBoard();
+startGame();
+</script>
+</body>
+</html>
